@@ -206,6 +206,21 @@ await MediaRenderService.RenderAsync(project with { Clips = project.Clips.Select
 var detachedAudio = await DecodeAudio(detachedPath);
 Check(Amplitude(detachedAudio, 1, .1, 440) < .003 && Amplitude(detachedAudio, 1, .1, 880) > .065,
     "muted source audio stays silent after video gain changes while independent audio remains audible");
+// Per-track output switches: sound off keeps the picture, picture off reveals the lower track and keeps the sound.
+var trackSoundOffPath = Path.Combine(folder, "track-sound-off.mp4");
+await MediaRenderService.RenderAsync(project with { Tracks = project.Tracks.Select(track => track.Id == "upper" ? track with { AudioDisabled = true } : track).ToList() },
+    projectPath, trackSoundOffPath);
+var soundOffPixel = await Pixel(1, trackSoundOffPath);
+var soundOffAudio = await DecodeAudio(trackSoundOffPath);
+Check(soundOffPixel[1] > 100 && soundOffPixel[2] < 20 && Amplitude(soundOffAudio, 1, .1, 440) < .003 && Amplitude(soundOffAudio, 1, .1, 880) > .065,
+    "disabling a video track's sound silences its clips while its picture and other tracks remain");
+var trackPictureOffPath = Path.Combine(folder, "track-picture-off.mp4");
+await MediaRenderService.RenderAsync(project with { Tracks = project.Tracks.Select(track => track.Id == "upper" ? track with { VideoDisabled = true } : track).ToList() },
+    projectPath, trackPictureOffPath);
+var pictureOffPixel = await Pixel(1, trackPictureOffPath);
+var pictureOffAudio = await DecodeAudio(trackPictureOffPath);
+Check(pictureOffPixel[2] > 220 && pictureOffPixel[1] < 20 && Amplitude(pictureOffAudio, 1, .1, 440) > .055,
+    "disabling a video track's picture reveals the lower track while its sound still plays");
 var customClip = new Clip("custom", "tone", "audio", 0, 0, 2, FadeIn: new(1, FadeCurve.Custom, .1, .4), FadeOut: new(.5, FadeCurve.Custom, .8, .9));
 var (customLeft, customRight) = ClipEditor.Split(customClip, .3, "custom-right");
 var customProject = new CutProject { MediaAssets = [new("tone", tonePath, MediaKind.Audio, 2)], Tracks = [new("audio", "Audio", TrackKind.Audio)], Clips = [customLeft, customRight] };

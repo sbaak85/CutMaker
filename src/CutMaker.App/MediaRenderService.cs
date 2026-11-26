@@ -64,7 +64,8 @@ public static partial class MediaRenderService
         var duration = rangeEnd - rangeStart;
         var tracks = project.Tracks.ToDictionary(track => track.Id);
         // Decode only intersecting sources. Local fade time still includes the trimmed portion.
-        var clips = project.Clips.Where(clip => !tracks[clip.TrackId].Muted && clip.Start < rangeEnd && clip.End > rangeStart).ToList();
+        var clips = project.Clips.Where(clip => (tracks[clip.TrackId].PlaysAudio || tracks[clip.TrackId].ShowsVideo) &&
+            clip.Start < rangeEnd && clip.End > rangeStart).ToList();
         var ffmpeg = FindTool("ffmpeg.exe");
         var ffprobe = FindTool("ffprobe.exe");
         var streams = new Dictionary<string, (bool Video, bool Audio)>();
@@ -110,7 +111,7 @@ public static partial class MediaRenderService
         {
             if (options.Preview && !options.FrameOnly && !options.VideoOnly)
             {
-                foreach (var assetId in clips.Where(clip => !clip.SourceAudioMuted && streams[clip.AssetId].Audio &&
+                foreach (var assetId in clips.Where(clip => !clip.SourceAudioMuted && tracks[clip.TrackId].PlaysAudio && streams[clip.AssetId].Audio &&
                     assets[clip.AssetId].Kind != MediaKind.Image).Select(clip => clip.AssetId).Distinct())
                 {
                     var cached = await AudioPreviewCache.Shared.AcquireAsync(paths[assetId], assets[assetId].Duration,
@@ -128,7 +129,7 @@ public static partial class MediaRenderService
             {
                 var clip = clips[i];
                 var asset = assets[clip.AssetId];
-                if (audioOnly || tracks[clip.TrackId].Kind != TrackKind.Video || !streams[clip.AssetId].Video) continue;
+                if (audioOnly || !tracks[clip.TrackId].ShowsVideo || !streams[clip.AssetId].Video) continue;
                 var clipOffset = Math.Max(rangeStart - clip.Start, 0);
                 var segment = clip with { Start = Math.Max(clip.Start - rangeStart, 0), SourceIn = clip.SourceIn + clipOffset,
                     Duration = Math.Min(clip.End, rangeEnd) - Math.Max(clip.Start, rangeStart) };

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -218,10 +218,6 @@ public partial class MainWindow
         return true;
     }
 
-    private void TimelineTrack_MouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement element && element.Tag is string id) SelectTimelineTrack(id);
-    }
     internal void SelectTimelineTrack(string id)
     {
         _selectedTrackId = id; SetClipSelection([]);

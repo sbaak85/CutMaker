@@ -16,9 +16,18 @@ public sealed record FadeSettings(double Duration = 0, FadeCurve Curve = FadeCur
 /// <summary>Duration is the usable source duration in seconds; for stills it is only the initial placement duration.</summary>
 public sealed record MediaAsset(string Id, string Path, MediaKind Kind, double Duration);
 
+/// <summary>
+/// Muted silences and hides the whole track. AudioDisabled/VideoDisabled stop only that output,
+/// e.g. a video track whose embedded sound is turned off while its picture stays visible.
+/// </summary>
 public sealed record Track(
     string Id, string Name, TrackKind Kind,
-    bool Muted = false, bool Locked = false, double Volume = 1);
+    bool Muted = false, bool Locked = false, double Volume = 1,
+    bool AudioDisabled = false, bool VideoDisabled = false)
+{
+    public bool PlaysAudio => !Muted && !AudioDisabled;
+    public bool ShowsVideo => Kind == TrackKind.Video && !Muted && !VideoDisabled;
+}
 
 /// <summary>All times are seconds. Trimming changes references to source media, never source files.</summary>
 public sealed record Clip(

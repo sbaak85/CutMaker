@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -199,6 +199,7 @@ public partial class MainWindow : Window
         var timelineFocus = Keyboard.FocusedElement is TimelineLane or TimelineRuler;
         if (key == Key.Escape && modifiers == ModifierKeys.None)
         {
+            if (TrackDragActive) { CancelTrackDrag(); e.Handled = true; return; }
             if (_panElement is not null) { CancelTimelinePan(); e.Handled = true; return; }
             if (IsMarqueeSelecting) { EndMarqueeSelection(cancel: true); e.Handled = true; return; }
             if (_pointerOriginal is not null) { CancelPointerEdit(); StatusText.Text = "已取消拖曳"; e.Handled = true; return; }

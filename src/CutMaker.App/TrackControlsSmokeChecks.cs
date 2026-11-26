@@ -33,8 +33,24 @@ public partial class MainWindow
             Math.Abs(lane.ActualHeight - expected) <= .51 / VisualTreeHelper.GetDpi(lane).DpiScaleY;
         Button RowButton(string track, string name) => Descendants(TrackItems).OfType<Button>()
             .Single(button => button.Name == name && Equals(button.Tag, track));
+        MenuItem MenuEntry(string id, string name)
+        {
+            RowButton(id, "CollapseTrackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(TrackMenuForChecks is { IsOpen: true } menu && ReferenceEquals(menu.PlacementTarget, RowButton(id, "CollapseTrackButton")),
+                "The track arrow opens its menu below the arrow.");
+            return TrackMenuForChecks!.Items.OfType<MenuItem>().Single(item => item.Name == name);
+        }
+        void Invoke(MenuItem item)
+        {
+            var menu = TrackMenuForChecks!;
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.IsOpen = false;
+            UpdateLayout();
+        }
         void Click(string id, string name)
         {
+            // Collapse now lives in the arrow menu together with the output switches.
+            if (name == "CollapseTrackButton") { Invoke(MenuEntry(id, "CollapseTrackItem")); return; }
             RowButton(id, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             UpdateLayout();
         }
@@ -152,11 +168,83 @@ public partial class MainWindow
             LoadSmokeProject(fixture, path); UpdateLayout();
             Require(FindLanes(TrackItems).All(item => !item.IsCompact && HasRowHeight(item, 86)),
                 "Changing projects clears transient collapsed track state, including reused IDs.");
+
+            // Arrow menu: per-track sound and picture switches.
+            Track T(string id) => _project.Tracks.Single(track => track.Id == id);
+            TimelineTrackRow Row(string id) => TrackItems.Items.Cast<TimelineTrackRow>().Single(item => item.Id == id);
+            Require(!MenuEntry("compact-a1", "DisableTrackVideoItem").IsEnabled, "Audio tracks have no picture to disable.");
+            TrackMenuForChecks!.IsOpen = false;
+            Require(MenuEntry("compact-v1", "DisableTrackAudioItem") is { IsCheckable: true, IsChecked: false } &&
+                TrackMenuForChecks!.Items.OfType<MenuItem>().Single(item => item.Name == "DisableTrackVideoItem") is { IsEnabled: true, IsChecked: false },
+                "A video track menu offers both unchecked switches.");
+            TrackMenuForChecks!.IsOpen = false;
+            var undoBefore = _undo.Count;
+            var keyBefore = PreviewRenderCache.CreateKey(CreatePreviewSnapshot());
+            Invoke(MenuEntry("compact-v1", "DisableTrackAudioItem"));
+            Require(T("compact-v1") is { AudioDisabled: true, Muted: false, PlaysAudio: false, ShowsVideo: true } && _dirty && _undo.Count == undoBefore + 1,
+                "Disabling a video track's sound keeps its picture and is one undoable edit.");
+            Require(Row("compact-v1").OutputOffBadge == "無聲" && Row("compact-v1").LaneOpacity < 1 && Row("compact-v1").TrackDetail.Contains("聲音停用"),
+                "The row shows that its sound is off.");
+            capture?.Invoke("workspace-track-audio-off.png");
+            Invoke(MenuEntry("compact-v1", "DisableTrackVideoItem"));
+            Require(T("compact-v1") is { VideoDisabled: true, ShowsVideo: false } && PreviewRenderCache.IsAudioOnly(_project) &&
+                PreviewRenderCache.CreateKey(CreatePreviewSnapshot()) != keyBefore && Row("compact-v1").OutputOffBadge == "全停",
+                "Disabling the only visible picture removes it from preview content.");
+            Require(MenuEntry("compact-v1", "DisableTrackVideoItem").IsChecked, "The menu reflects the saved switch.");
+            TrackMenuForChecks!.IsOpen = false;
+            ProjectStore.Save(path, _project);
+            Require(ProjectStore.Load(path).Tracks.Single(track => track.Id == "compact-v1") is { AudioDisabled: true, VideoDisabled: true },
+                "Both switches survive save and reopen.");
+            UndoEdit(); UndoEdit();
+            Require(T("compact-v1") is { AudioDisabled: false, VideoDisabled: false } && !PreviewRenderCache.IsAudioOnly(_project),
+                "Undo restores both outputs.");
+            Invoke(MenuEntry("compact-a1", "DisableTrackAudioItem"));
+            Require(T("compact-a1").Muted && Equals(RowButton("compact-a1", "MuteTrackButton").ToolTip, "解除此軌道靜音"),
+                "On an audio track the switch is the same state as its MUTE button.");
+            Click("compact-a1", "MuteTrackButton");
+            Require(!T("compact-a1").Muted && !MenuEntry("compact-a1", "DisableTrackAudioItem").IsChecked, "MUTE and the menu stay in sync.");
+            TrackMenuForChecks!.IsOpen = false;
+            Require(ApplyTrackSettings(T("compact-v1") with { Muted = true }), "Legacy fully muted video fixture applies.");
+            Invoke(MenuEntry("compact-v1", "DisableTrackAudioItem"));
+            Require(T("compact-v1") is { Muted: false, AudioDisabled: false, VideoDisabled: true },
+                "Re-enabling sound on a fully muted video track keeps its picture off.");
+
+            // Drag a track header to a new position.
+            var order = _project.Tracks.Select(track => track.Id).ToArray();
+            undoBefore = _undo.Count;
+            _trackDragId = "compact-v1"; _trackDragging = true;
+            var rows = TrackRowBounds();
+            Require(UpdateTrackDrop(rows[^1].Bottom - 1) == rows.Count && TrackDropLine.Visibility == Visibility.Visible,
+                "Dragging below the last row shows the insertion line at the end.");
+            capture?.Invoke("workspace-track-drag.png");
+            EndTrackDrag(commit: true);
+            Require(_project.Tracks.Select(track => track.Id).SequenceEqual(order.Skip(1).Append(order[0])) && _undo.Count == undoBefore + 1 &&
+                TrackDropLine.Visibility == Visibility.Collapsed,
+                "Dropping moves the track to the end as one undoable edit: " + string.Join(",", _project.Tracks.Select(track => track.Id)));
+            UpdateLayout();
+            Require(TrackItems.Items.Cast<TimelineTrackRow>().Last().Id == "compact-v1", "The timeline rows follow the new order.");
+            _trackDragId = "compact-a1"; _trackDragging = true;
+            UpdateTrackDrop(TrackRowBounds()[0].Top + 1);
+            EndTrackDrag(commit: true);
+            Require(_project.Tracks[0].Id == "compact-a1", "Dragging above the first row moves a track to the top.");
+            var lockedOrder = _project.Tracks.Select(track => track.Id).ToArray();
+            _trackDragId = "compact-a2"; _trackDragging = true;
+            UpdateTrackDrop(TrackRowBounds()[0].Top + 1);
+            EndTrackDrag(commit: true);
+            Require(_project.Tracks.Select(track => track.Id).SequenceEqual(lockedOrder), "A locked track keeps its position.");
+            _trackDragId = "compact-v2"; _trackDragging = true;
+            UpdateTrackDrop(TrackRowBounds()[0].Top + 1);
+            CancelTrackDrag();
+            Require(_project.Tracks.Select(track => track.Id).SequenceEqual(lockedOrder) && TrackDropLine.Visibility == Visibility.Collapsed,
+                "Esc cancels a drag without reordering.");
+            UndoEdit(); UndoEdit();
+            Require(_project.Tracks.Select(track => track.Id).SequenceEqual(order), "Undo restores the original track order.");
             File.WriteAllText(report,
                 "PASS: independent 30px track collapse; one-line long names with full tooltips; view state leaves project/dirty/history/preview untouched; " +
                 "compact real waveform/thumbnail/Fade visualization; pointer move, both trim edges and Fade hits; move/trim/split and Undo; " +
                 "audio-only MUTE in both row sizes, distinct active styling, independent tracks, immediate cached preview invalidation, project persistence and Undo/Redo; " +
-                "small-display bounds and project-switch state reset.\n");
+                "small-display bounds and project-switch state reset; arrow menu sound/picture switches with MUTE sync, persistence and Undo; " +
+                "header drag reordering to end/top, locked rejection, Esc cancel and Undo.\n");
         }
         finally
         {

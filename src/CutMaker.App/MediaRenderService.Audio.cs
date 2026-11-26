@@ -16,7 +16,7 @@ public static partial class MediaRenderService
         var sampleCount = AudioSampleClock.At(rangeEnd) - AudioSampleClock.At(rangeStart);
         var labels = new List<string> { "[silence]" };
         graph.Add($"anullsrc=r={AudioSampleClock.Rate}:cl=stereo,atrim=end_sample={sampleCount},asetpts=N/SR/TB[silence]");
-        var audible = clips.Where(clip => !clip.SourceAudioMuted && streams[clip.AssetId].Audio && assets[clip.AssetId].Kind != MediaKind.Image)
+        var audible = clips.Where(clip => !clip.SourceAudioMuted && tracks[clip.TrackId].PlaysAudio && streams[clip.AssetId].Audio && assets[clip.AssetId].Kind != MediaKind.Image)
             .Select(clip => (Clip: clip, Slice: AudioSampleClock.Slice(clip, rangeStart, rangeEnd)))
             .Where(item => item.Slice.Length > 0);
         var sourceIndex = 0;

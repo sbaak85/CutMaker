@@ -99,7 +99,7 @@ internal static class VideoRegionPreview
 
     internal static string RegionKey(CutProject project, double start, double end, string settings)
     {
-        var visualTracks = project.Tracks.Where(track => track.Kind == TrackKind.Video && !track.Muted).ToArray();
+        var visualTracks = project.Tracks.Where(track => track.ShowsVideo).ToArray();
         var ids = visualTracks.Select(track => track.Id).ToHashSet();
         var assets = project.MediaAssets.ToDictionary(asset => asset.Id);
         var clips = new List<Clip>();

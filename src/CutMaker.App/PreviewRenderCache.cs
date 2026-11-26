@@ -101,7 +101,7 @@ internal sealed class PreviewRenderCache : IDisposable
 
     internal static bool IsAudioOnly(CutProject project)
     {
-        var visualTracks = project.Tracks.Where(track => !track.Muted && track.Kind == TrackKind.Video).Select(track => track.Id).ToHashSet();
+        var visualTracks = project.Tracks.Where(track => track.ShowsVideo).Select(track => track.Id).ToHashSet();
         var assets = project.MediaAssets.ToDictionary(asset => asset.Id);
         return !project.Clips.Any(clip => visualTracks.Contains(clip.TrackId) &&
             assets.TryGetValue(clip.AssetId, out var asset) && asset.Kind != MediaKind.Audio);
@@ -145,7 +145,7 @@ internal sealed class PreviewRenderCache : IDisposable
 
         // The order of occupied video tracks controls compositing. Empty/hidden tracks have
         // no render contribution, so renaming/locking/adding one does not discard the buffer.
-        foreach (var track in project.Tracks.Where(track => !track.Muted))
+        foreach (var track in project.Tracks.Where(track => track.ShowsVideo))
         {
             var clips = project.Clips.Where(clip => clip.TrackId == track.Id).OrderBy(clip => clip.Start).ToArray();
             var visual = track.Kind == TrackKind.Video ? clips.Where(clip => assets[clip.AssetId].Kind != MediaKind.Audio).ToArray() : [];
@@ -162,7 +162,7 @@ internal sealed class PreviewRenderCache : IDisposable
             }
         }
 
-        foreach (var track in project.Tracks.Where(track => !track.Muted))
+        foreach (var track in project.Tracks.Where(track => track.PlaysAudio))
         {
             var spans = new List<AudioSpan>();
             foreach (var clip in project.Clips.Where(clip => clip.TrackId == track.Id && !clip.SourceAudioMuted &&

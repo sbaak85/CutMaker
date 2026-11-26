@@ -15,7 +15,7 @@ public partial class MainWindow
 
     private void CollapseTrack_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string id }) ToggleTrackCollapsed(id);
+        if (sender is FrameworkElement { Tag: string id } button) OpenTrackMenu(id, button);
         e.Handled = true;
     }
 

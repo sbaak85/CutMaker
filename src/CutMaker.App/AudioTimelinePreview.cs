@@ -122,7 +122,7 @@ internal sealed class AudioTimelinePreview : IDisposable
                 }
                 sources.Add(group.Key, source);
                 foreach (var (clip, slice) in slices)
-                    fragments.Add(new(clip, slice, tracks[clip.TrackId].Muted ? 0 : clip.Gain * tracks[clip.TrackId].Volume, source));
+                    fragments.Add(new(clip, slice, tracks[clip.TrackId].PlaysAudio ? clip.Gain * tracks[clip.TrackId].Volume : 0, source));
             }
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(new(1, "音訊已就緒；播放時即時混音。"));
@@ -202,7 +202,8 @@ internal sealed class AudioTimelinePreview : IDisposable
 
     private static string ControlShapeKey(CutProject value) => PreviewRenderCache.CreateKey(value with
         {
-            Tracks = value.Tracks.Select(track => track with { Muted = false, Volume = 1 }).ToList(),
+            // Track switches only change gains here; the live picture plan follows video changes itself.
+            Tracks = value.Tracks.Select(track => track with { Muted = false, Volume = 1, AudioDisabled = false, VideoDisabled = false }).ToList(),
             Clips = value.Clips.Select(clip => clip with { Gain = 1 }).ToList()
         });
 
@@ -218,7 +219,7 @@ internal sealed class AudioTimelinePreview : IDisposable
             _fragments = _fragments.Select(fragment =>
             {
                 var clip = clips[fragment.Clip.Id]; var track = tracks[clip.TrackId];
-                var target = track.Muted ? 0 : clip.Gain * track.Volume;
+                var target = track.PlaysAudio ? clip.Gain * track.Volume : 0;
                 return fragment with { Clip = clip, PreviousGain = fragment.GainAt(frame), Gain = target, TransitionStart = frame };
             }).ToArray();
             return true;

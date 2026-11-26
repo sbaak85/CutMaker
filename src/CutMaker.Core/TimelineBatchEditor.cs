@@ -135,7 +135,8 @@ public static class TimelineBatchEditor
         ProjectValidator.Require(clip.LinkGroupId is null, "此片段已有連動，請勿重複分離。");
         var link = Guid.NewGuid().ToString("N");
         var sourceTrack = project.Tracks.First(t => t.Id == clip.TrackId);
-        var track = new Track(Guid.NewGuid().ToString("N"), $"分離音訊 · {sourceTrack.Name}", TrackKind.Audio, sourceTrack.Muted, Volume: sourceTrack.Volume);
+        var track = new Track(Guid.NewGuid().ToString("N"), $"分離音訊 · {sourceTrack.Name}", TrackKind.Audio, sourceTrack.Muted, Volume: sourceTrack.Volume,
+            AudioDisabled: sourceTrack.AudioDisabled);
         var audio = clip with { Id = Guid.NewGuid().ToString("N"), TrackId = track.Id, LinkGroupId = link, SourceAudioMuted = false };
         return Validate(project with
         {

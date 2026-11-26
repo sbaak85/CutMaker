@@ -52,7 +52,7 @@ public partial class MainWindow
         for (var index = 0; index < _project.Tracks.Count; index++)
         {
             var track = _project.Tracks[index];
-            if (track.Kind != TrackKind.Video || track.Muted) continue;
+            if (!track.ShowsVideo) continue;
             foreach (var clip in _project.Clips.Where(clip => clip.TrackId == track.Id))
             {
                 if (!assets.TryGetValue(clip.AssetId, out var asset) || asset.Kind == MediaKind.Audio) continue;

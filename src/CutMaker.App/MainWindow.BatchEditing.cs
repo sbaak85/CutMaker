@@ -144,11 +144,17 @@ public partial class MainWindow
     private void MoveTrack(int direction)
     {
         var index = _project.Tracks.FindIndex(t => t.Id == _selectedTrackId);
-        if (index < 0 || index + direction < 0 || index + direction >= _project.Tracks.Count) return;
+        if (index >= 0) MoveTrackTo(_project.Tracks[index].Id, index + direction);
+    }
+    /// <summary>One undoable reorder; clip timing and track IDs are unchanged.</summary>
+    internal bool MoveTrackTo(string id, int newIndex)
+    {
+        var index = _project.Tracks.FindIndex(t => t.Id == id);
+        if (index < 0 || newIndex < 0 || newIndex >= _project.Tracks.Count || newIndex == index) return false;
         var tracks = _project.Tracks.ToList(); var item = tracks[index];
-        if (item.Locked) { StatusText.Text = "請先解除軌道鎖定"; return; }
-        tracks.RemoveAt(index); tracks.Insert(index + direction, item);
-        CommitBatch(() => _project with { Tracks = tracks }, "已調整軌道順序 · 上方影片軌顯示於前景");
+        if (item.Locked) { StatusText.Text = "請先解除軌道鎖定"; return false; }
+        tracks.RemoveAt(index); tracks.Insert(newIndex, item);
+        return CommitBatch(() => _project with { Tracks = tracks }, "已調整軌道順序 · 上方影片軌顯示於前景 · Ctrl+Z 復原");
     }
     private void DeleteTrack_Click(object sender, RoutedEventArgs e)
     {
