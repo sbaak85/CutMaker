@@ -60,3 +60,15 @@
 - 專案 .tools/dotnet-home 為 CLI 資料；.tools/ 與 tools/ 均由 Git 忽略。tools/dotnet 僅餘被程序占用的空目錄，已確認無檔案，暫保留。未修改系統 PATH。
 - 共用 SDK Release 建置通過，0 警告、0 錯誤；未執行完整影音驗證。
 - 直接呼叫 build-server shutdown 時 SDK 首次初始化顯示 HTTPS 開發憑證安裝訊息，未執行 trust；正常專案腳本仍停用自動憑證與遙測。
+
+## 2026-11-27：MV 歌詞自動對時（使用者同意下載）
+
+| 項目 | 版本 | 本地位置／用途 |
+| --- | --- | --- |
+| whisper.cpp Windows x64（CPU） | v1.9.5（發行建置 b5454） | `.tools/whisper/bin/Release/whisper-cli.exe`，本機辨識演唱時間，供字幕對時 |
+| Whisper medium 模型（ggml 格式） | ggml-medium.bin | `.tools/whisper/models/ggml-medium.bin`，1,533,763,059 bytes |
+
+- 程式來源：`https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip`（8,928,640 bytes），SHA-256 `6BA69E3482D7826214F90A6A9C84CA07782AEC1E1D0C6A7C30C994FD5D816CCB`；原始下載包保留在 `.tools/whisper/download/`。
+- 模型來源：`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin`，SHA-256 `6C14D5ADEE5F86394037B4E4E8B59F1673B6CEE10E3CF0B11BBDBEE79C156208`。
+- 授權：whisper.cpp 為 MIT（見 GitHub 儲存庫 LICENSE）；Whisper 模型權重為 OpenAI 以 MIT 授權釋出。
+- 只在本機執行，音檔不上傳。未修改系統 PATH、未安裝系統元件；`.tools/` 由 Git 忽略。CutMaker 程式本身不依賴此工具。

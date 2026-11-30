@@ -25,7 +25,7 @@ public static partial class MediaRenderService
         CancellationToken cancellationToken = default)
     {
         // The UI may continue editing while this immutable record/list snapshot is rendered.
-        project = project with { MediaAssets = [.. project.MediaAssets], Tracks = [.. project.Tracks], Clips = [.. project.Clips] };
+        project = project with { MediaAssets = [.. project.MediaAssets], Tracks = [.. project.Tracks], Clips = [.. project.Clips], Subtitles = [.. project.Subtitles] };
         ProjectValidator.Validate(project);
         options ??= new();
         if (project.Clips.Count == 0) throw new InvalidOperationException("時間軸沒有片段可匯出，請先將素材放入軌道。");
@@ -107,6 +107,7 @@ public static partial class MediaRenderService
         var temporary = Path.Combine(Path.GetDirectoryName(output)!, $".cutmaker-{id}{Path.GetExtension(output)}");
         var filterPath = Path.Combine(Path.GetDirectoryName(output)!, $".cutmaker-{id}.filters.txt");
         var cachedAudio = new Dictionary<string, AudioPreviewCache.Lease>();
+        var subtitleFiles = new List<string>();
         try
         {
             if (options.Preview && !options.FrameOnly && !options.VideoOnly)
@@ -166,6 +167,8 @@ public static partial class MediaRenderService
                     graph.Add($"{current}{visual.Label}overlay=eof_action=pass:repeatlast=0:shortest=0:enable='gte(t,{N(visual.Clip.Start)})*lt(t,{N(visual.Clip.End)})'{next}");
                     current = next;
                 }
+                var subtitles = SubtitleFilters(project, rangeStart, rangeEnd, height, Path.Combine(Path.GetDirectoryName(output)!, $".cutmaker-{id}"), subtitleFiles);
+                if (subtitles.Length > 0) { graph.Add($"{current}{subtitles}[subtitled]"); current = "[subtitled]"; }
                 graph.Add($"{current}format=yuv420p[vout]");
             }
             if (!options.FrameOnly && !options.VideoOnly)
@@ -200,6 +203,7 @@ public static partial class MediaRenderService
         finally
         {
             foreach (var cached in cachedAudio.Values) cached.Dispose();
+            foreach (var file in subtitleFiles) DeleteTemporary(file);
             DeleteTemporary(temporary);
             DeleteTemporary(filterPath);
         }

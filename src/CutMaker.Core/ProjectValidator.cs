@@ -55,12 +55,42 @@ public static class ProjectValidator
             Require(clipIds.Add(clip.Id), $"Duplicate clip ID: {clip.Id}");
             Require(assets.TryGetValue(clip.AssetId, out var asset), $"Missing asset: {clip.AssetId}");
             Require(tracks.TryGetValue(clip.TrackId, out var track), $"Missing track: {clip.TrackId}");
+            Require(track!.Kind != TrackKind.Subtitle, "字幕軌只能放字幕，不能放影音或圖片。");
             Require(track!.Kind == TrackKind.Audio ? asset!.Kind != MediaKind.Image : asset!.Kind != MediaKind.Audio,
                 "The media kind is incompatible with its track.");
             Require(clip.TimeRatio == 1 || (asset.Kind == MediaKind.Audio && clip.LinkGroupId is null),
                 "時間比例適用於獨立音檔；連結的影片音訊請先解除連結。");
             ValidateClip(clip, asset.Duration, asset.Kind == MediaKind.Image);
         }
+
+        // Missing in older files means no subtitles; an explicit null is malformed.
+        Require(project.Subtitles is not null, "Project collections are required.");
+        foreach (var cue in project.Subtitles!)
+        {
+            Require(cue is not null, "A subtitle cannot be null.");
+            Text(cue!.Id, "Subtitle ID");
+            Require(!clipIds.Contains(cue.Id) && clipIds.Add(cue.Id), $"Duplicate subtitle ID: {cue.Id}");
+            Require(tracks.TryGetValue(cue.TrackId ?? "", out var track) && track!.Kind == TrackKind.Subtitle, "字幕必須放在字幕軌。");
+            ValidateSubtitle(cue);
+        }
+        foreach (var group in project.Subtitles!.GroupBy(cue => cue.TrackId))
+        {
+            var ordered = group.OrderBy(cue => cue.Start).ToArray();
+            for (var index = 1; index < ordered.Length; index++)
+                Require(ordered[index].Start >= ordered[index - 1].End - TimeTolerance, "同一條字幕軌的字幕不能重疊。");
+        }
+    }
+
+    public static void ValidateSubtitle(SubtitleCue cue)
+    {
+        ArgumentNullException.ThrowIfNull(cue);
+        NonNegativeTime(cue.Start, "字幕起點");
+        PositiveTime(cue.Duration, "字幕長度");
+        Require(double.IsFinite(cue.End), "字幕結束時間超出範圍。");
+        Require(!string.IsNullOrWhiteSpace(cue.Text), "字幕文字不能空白。");
+        Require(cue.Text.Length <= 2000, "單則字幕最多 2000 字。");
+        Require(double.IsFinite(cue.Size) && cue.Size is >= .02 and <= .2, "字幕大小須介於畫面高度的 2% 與 20%。");
+        Require(Enum.IsDefined(cue.Position), "Unknown subtitle position.");
     }
 
     internal static void ValidateClip(Clip clip, double assetDuration, bool isStillImage = false)

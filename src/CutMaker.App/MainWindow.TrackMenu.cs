@@ -30,11 +30,21 @@ public partial class MainWindow
         }
         Item("CollapseTrackItem", IsTrackCollapsed(id) ? "展開軌道" : "收折軌道", () => ToggleTrackCollapsed(id));
         menu.Items.Add(new Separator());
-        Item("DisableTrackAudioItem", "停用該軌道聲音", () => ToggleTrackOutput(id, audio: true), !track.PlaysAudio, checkable: true,
-            tip: track.Kind == TrackKind.Audio ? "與軌道上的 MUTE 相同；預覽與匯出都不播放此軌" : "此軌影片片段的原音都不播放，畫面照常顯示");
-        Item("DisableTrackVideoItem", "停用該軌道視訊", () => ToggleTrackOutput(id, audio: false), track.Kind == TrackKind.Video && !track.ShowsVideo,
-            checkable: true, enabled: track.Kind == TrackKind.Video,
-            tip: track.Kind == TrackKind.Video ? "此軌畫面都不顯示，下層軌道會露出；聲音照常播放" : "音訊軌沒有視訊");
+        var subtitle = track.Kind == TrackKind.Subtitle;
+        Item("DisableTrackAudioItem", "停用該軌道聲音", () => ToggleTrackOutput(id, audio: true), !subtitle && !track.PlaysAudio, checkable: true,
+            enabled: !subtitle,
+            tip: subtitle ? "字幕軌沒有聲音" : track.Kind == TrackKind.Audio ? "與軌道上的 MUTE 相同；預覽與匯出都不播放此軌" : "此軌影片片段的原音都不播放，畫面照常顯示");
+        Item("DisableTrackVideoItem", subtitle ? "停用該軌道字幕" : "停用該軌道視訊", () => ToggleTrackOutput(id, audio: false),
+            subtitle ? !track.ShowsSubtitles : track.Kind == TrackKind.Video && !track.ShowsVideo,
+            checkable: true, enabled: track.Kind != TrackKind.Audio,
+            tip: subtitle ? "此軌字幕在預覽與匯出中都不顯示" : track.Kind == TrackKind.Video ? "此軌畫面都不顯示，下層軌道會露出；聲音照常播放" : "音訊軌沒有視訊");
+        if (subtitle)
+        {
+            menu.Items.Add(new Separator());
+            Item("AddSubtitleItem", "在播放頭加入字幕", () => AddSubtitleAt(id, PlayheadSeconds));
+            Item("ImportSubtitleItem", "匯入字幕（SRT／LRC）…", () => ImportSubtitles_Click(this, new RoutedEventArgs()));
+            Item("ExportSubtitleItem", "匯出此軌字幕（SRT）…", () => ExportSubtitleTrack(id));
+        }
         _trackMenu = menu;
         menu.Closed += (_, _) => { if (ReferenceEquals(_trackMenu, menu)) _trackMenu = null; };
         menu.IsOpen = true;
@@ -45,21 +55,25 @@ public partial class MainWindow
     internal bool ToggleTrackOutput(string id, bool audio)
     {
         var track = _project.Tracks.FirstOrDefault(item => item.Id == id);
-        if (track is null || (!audio && track.Kind != TrackKind.Video)) return false;
+        if (track is null || (!audio && track.Kind == TrackKind.Audio) || (audio && track.Kind == TrackKind.Subtitle)) return false;
         EndMarqueeSelection(cancel: true);
         CancelPointerEdit();
-        var audioOn = track.PlaysAudio; var videoOn = track.ShowsVideo;
+        var audioOn = track.PlaysAudio; var videoOn = track.Kind == TrackKind.Subtitle ? track.ShowsSubtitles : track.ShowsVideo;
         if (audio) audioOn = !audioOn; else videoOn = !videoOn;
         // Audio tracks keep using MUTE so the row button and this menu always agree. A video track
         // that was fully muted is expressed as two independent switches from now on.
-        var replacement = track.Kind == TrackKind.Audio
-            ? track with { Muted = !audioOn, AudioDisabled = false, VideoDisabled = false }
-            : track with { Muted = false, AudioDisabled = !audioOn, VideoDisabled = !videoOn };
+        var replacement = track.Kind switch
+        {
+            TrackKind.Audio => track with { Muted = !audioOn, AudioDisabled = false, VideoDisabled = false },
+            TrackKind.Subtitle => track with { Muted = false, AudioDisabled = false, VideoDisabled = !videoOn },
+            _ => track with { Muted = false, AudioDisabled = !audioOn, VideoDisabled = !videoOn }
+        };
         if (!ApplyTrackSettings(replacement)) return false;
         TrackItems.UpdateLayout();
         FindLanes(TrackItems).FirstOrDefault(lane => (string)lane.Tag == id)?.Focus();
         StatusText.Text = audio
             ? audioOn ? $"已啟用「{track.Name}」的聲音" : $"已停用「{track.Name}」的聲音 · 預覽及匯出都不播放此軌聲音"
+            : track.Kind == TrackKind.Subtitle ? videoOn ? $"已啟用「{track.Name}」的字幕" : $"已停用「{track.Name}」的字幕 · 預覽及匯出都不顯示"
             : videoOn ? $"已啟用「{track.Name}」的視訊" : $"已停用「{track.Name}」的視訊 · 預覽及匯出都不顯示此軌畫面";
         return true;
     }

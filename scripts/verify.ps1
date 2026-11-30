@@ -34,6 +34,7 @@ Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\navigation-res
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\zoom-range-result.txt')
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\track-controls-result.txt')
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\fade-drag-result.txt')
+Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\subtitle-result.txt')
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\performance-result.txt')
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\interaction-result.txt')
 Get-Content -LiteralPath (Join-Path $env:CUTMAKER_DATA_DIR 'smoke\transport-result.txt')

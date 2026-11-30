@@ -1,4 +1,4 @@
-<Window x:Class="CutMaker.App.MainWindow"
+﻿<Window x:Class="CutMaker.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:CutMaker.App"
@@ -176,6 +176,27 @@
                     <StackPanel>
                         <TextBlock Text="片段與軌道" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
                         <TextBlock x:Name="ClipNameText" Text="點選時間軸片段" TextWrapping="Wrap" Foreground="#78DCCB" Margin="0,0,0,8" />
+                        <Border x:Name="SubtitleInspector" Visibility="Collapsed" Background="#1D2533" CornerRadius="5" Padding="10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="字幕文字（Enter 換行，Ctrl+Enter 套用）" TextWrapping="Wrap" />
+                                <TextBox x:Name="SubtitleTextBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="160"
+                                         VerticalScrollBarVisibility="Auto" Margin="0,4,0,8" PreviewKeyDown="SubtitleTextBox_KeyDown" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                    <TextBlock Text="起點（秒）" /><TextBlock Grid.Column="2" Text="長度（秒）" />
+                                    <TextBox x:Name="SubtitleStartBox" Grid.Row="1" Margin="0,4,0,8" /><TextBox x:Name="SubtitleDurationBox" Grid.Row="1" Grid.Column="2" Margin="0,4,0,8" />
+                                    <TextBlock Grid.Row="2" Text="大小（畫面高 %）" TextWrapping="Wrap" /><TextBlock Grid.Row="2" Grid.Column="2" Text="位置" />
+                                    <TextBox x:Name="SubtitleSizeBox" Grid.Row="3" Margin="0,4,0,8" ToolTip="2–20；預設 6" />
+                                    <ComboBox x:Name="SubtitlePositionBox" Grid.Row="3" Grid.Column="2" Margin="0,4,0,8" MinHeight="28" />
+                                </Grid>
+                                <CheckBox x:Name="SubtitleStyleAllBox" Content="大小與位置套用到整條字幕軌" Foreground="#EAF0FA" Margin="0,0,0,8" />
+                                <WrapPanel>
+                                    <Button x:Name="ApplySubtitleButton" Content="套用字幕" Click="ApplySubtitle_Click" Padding="10,5" Margin="0,0,8,4" />
+                                    <Button Content="刪除字幕" Click="DeleteSubtitle_Click" Padding="10,5" Margin="0,0,0,4" ToolTip="Delete" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -252,12 +273,12 @@
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="50" /><RowDefinition /><RowDefinition Height="20" /></Grid.RowDefinitions>
                 <WrapPanel>
-                    <TextBlock x:Name="TimelineToolbarTitle" Text="時間軸" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,22,0" />
-                    <Button Content="＋ 影片軌" Click="AddVideo_Click" Padding="12,6" />
-                    <Button Content="＋ 音訊軌" Click="AddAudio_Click" Padding="12,6" />
-                    <Button x:Name="RemoveClipButton" Content="移除片段" Click="RemoveClip_Click" Padding="12,6" IsEnabled="False" ToolTip="選取片段後按 Delete；來源檔案會保留" />
-                    <Button x:Name="SplitClipButton" Content="切割" Click="SplitClip_Click" Padding="12,6" ToolTip="將選取片段在播放頭位置切開 · B" />
-                    <Button Content="播放框" Click="PlaybackRange_Click" Padding="12,6" ToolTip="限制播放範圍／循環；拖曳框的左右邊線可調整" /><Button Content="試聽接點" Click="Audition_Click" Padding="12,6" ToolTip="播放播放頭前後各 2 秒 · Ctrl+Shift+Space" />
+                    <TextBlock x:Name="TimelineToolbarTitle" Text="時間軸" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <Button Content="＋ 影片軌" Click="AddVideo_Click" Padding="9,6" />
+                    <Button Content="＋ 音訊軌" Click="AddAudio_Click" Padding="9,6" />
+                    <Button x:Name="RemoveClipButton" Content="移除片段" Click="RemoveClip_Click" Padding="9,6" IsEnabled="False" ToolTip="選取片段後按 Delete；來源檔案會保留" />
+                    <Button x:Name="SplitClipButton" Content="切割" Click="SplitClip_Click" Padding="9,6" ToolTip="將選取片段在播放頭位置切開 · B" />
+                    <Button Content="播放框" Click="PlaybackRange_Click" Padding="9,6" ToolTip="限制播放範圍／循環；拖曳框的左右邊線可調整" /><Button Content="試聽接點" Click="Audition_Click" Padding="9,6" ToolTip="播放播放頭前後各 2 秒 · Ctrl+Shift+Space" />
                     <Menu Background="Transparent" Foreground="#EAF0FA" Margin="0,0,8,8" VerticalAlignment="Center">
                         <MenuItem Header="編輯 ▾" Padding="8,7" Background="#253247" Foreground="#EAF0FA">
                             <MenuItem.Resources><Style TargetType="MenuItem"><Setter Property="Foreground" Value="#17202E" /></Style></MenuItem.Resources>
@@ -287,10 +308,19 @@
                             </MenuItem>
                         </MenuItem>
                     </Menu>
+                    <Menu x:Name="SubtitleMenu" Background="Transparent" Foreground="#EAF0FA" Margin="0,0,8,8" VerticalAlignment="Center">
+                        <MenuItem Header="字幕 ▾" Padding="8,7" Background="#253247" Foreground="#EAF0FA" ToolTip="字幕軌：字幕會燒入預覽與匯出的畫面">
+                            <MenuItem.Resources><Style TargetType="MenuItem"><Setter Property="Foreground" Value="#17202E" /></Style></MenuItem.Resources>
+                            <MenuItem Header="新增字幕軌" Click="AddSubtitleTrack_Click" />
+                            <MenuItem Header="在播放頭加入字幕" Click="AddSubtitle_Click" ToolTip="也可雙擊字幕軌空白處" />
+                            <Separator />
+                            <MenuItem Header="匯入字幕（SRT／LRC）…" Click="ImportSubtitles_Click" ToolTip="匯入到新的字幕軌；LRC 歌詞每行顯示到下一行開始" />
+                            <MenuItem Header="匯出字幕（SRT）…" Click="ExportSubtitles_Click" ToolTip="匯出所選字幕軌，可另外上傳為 YouTube 字幕" />
+                        </MenuItem>
+                    </Menu>
                     <TextBlock x:Name="TrackCount" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,18,0">
-                        <TextBlock Text="縮放" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <Slider x:Name="TimelineZoom" Width="100" Minimum="10" Maximum="120" Value="40" ValueChanged="TimelineZoom_Changed" VerticalAlignment="Center" ToolTip="Ctrl＋滾輪縮放；最小可讓整段素材縮至可視軌道的 25%" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,8,0">
+                        <Slider x:Name="TimelineZoom" Width="84" AutomationProperties.Name="時間軸縮放" Minimum="10" Maximum="120" Value="40" ValueChanged="TimelineZoom_Changed" VerticalAlignment="Center" ToolTip="時間軸縮放 · Ctrl＋滾輪縮放；最小可讓整段素材縮至可視軌道的 25%" />
                     </StackPanel>
                 </WrapPanel>
                 <Grid Grid.Row="1" Margin="0,8,0,0">
@@ -331,6 +361,7 @@
                                                     OffsetSeconds="{Binding TimelineOffsetSeconds, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     SelectedClipId="{Binding SelectedTimelineClipId, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     SelectedClipIds="{Binding SelectedTimelineClipIds, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    SelectedCueId="{Binding SelectedSubtitleId, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     PlayheadSeconds="{Binding PlayheadSeconds, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     AllowDrop="True" PreviewDragEnter="TimelineLane_DragOver" PreviewDragOver="TimelineLane_DragOver"
                                                     PreviewDragLeave="TimelineLane_DragLeave" PreviewDrop="TimelineLane_Drop" MouseLeftButtonDown="TimelineLane_MouseDown"

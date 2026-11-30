@@ -49,7 +49,7 @@ public partial class MainWindow
         for (var index = 0; index < _project.Tracks.Count; index++)
         {
             var track = _project.Tracks[index];
-            var clips = grouped[track.Id].OrderBy(clip => clip.Start)
+            var clips = track.Kind == TrackKind.Subtitle ? SubtitleViews(track.Id) : grouped[track.Id].OrderBy(clip => clip.Start)
                 .Select(clip => new TimelineClipView(clip.Id, (clip.LinkGroupId is null ? "" : "↔ ") + Path.GetFileName(assets[clip.AssetId].Path) + (assets[clip.AssetId].Kind == MediaKind.Audio ? $" · {clip.TimeRatio * 100:0.##}%" : ""), track.Kind == TrackKind.Audio ? MediaKind.Audio : assets[clip.AssetId].Kind, clip.Start, clip.Duration,
                     clip.FadeIn?.Duration ?? 0, clip.FadeOut?.Duration ?? 0, GetMediaVisuals(clip.AssetId)?.Thumbnail, GetMediaVisuals(clip.AssetId)?.Waveform,
                     clip.SourceIn, assets[clip.AssetId].Duration, clip.FadeIn, clip.FadeOut, TimeRatio: clip.TimeRatio)).Select(WithWaveDetail).ToArray();
@@ -63,6 +63,7 @@ public partial class MainWindow
             }
         }
         TrackCount.Text = $"{_project.Tracks.Count} 條軌道 · {_project.Clips.Count} 個片段";
+        TrackCount.ToolTip = _project.Subtitles.Count > 0 ? $"另有 {_project.Subtitles.Count} 則字幕" : null;
         RemoveClipButton.IsEnabled = SelectedTimelineClipId is not null;
         RefreshSelectionInspector();
         UpdateTimelineViewport();
@@ -280,6 +281,7 @@ public partial class MainWindow
     private void TimelineLane_MouseDown(object sender, MouseButtonEventArgs e)
     {
         var lane = (TimelineLane)sender;
+        if (IsSubtitleLane(lane)) { SubtitleLane_MouseDown(lane, e); return; }
         var point = e.GetPosition(lane);
         var time = TimelineOffsetSeconds + point.X / TimelinePixelsPerSecond;
         var selected = _project.Clips.LastOrDefault(clip => clip.TrackId == (string)lane.Tag && clip.Start <= time && time < clip.End);

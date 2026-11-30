@@ -202,6 +202,7 @@ internal sealed class AudioTimelinePreview : IDisposable
 
     private static string ControlShapeKey(CutProject value) => PreviewRenderCache.CreateKey(value with
         {
+            Subtitles = [],
             // Track switches only change gains here; the live picture plan follows video changes itself.
             Tracks = value.Tracks.Select(track => track with { Muted = false, Volume = 1, AudioDisabled = false, VideoDisabled = false }).ToList(),
             Clips = value.Clips.Select(clip => clip with { Gain = 1 }).ToList()

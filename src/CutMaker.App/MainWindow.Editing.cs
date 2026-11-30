@@ -33,7 +33,7 @@ public partial class MainWindow
         {
             Path = _projectPath is null ? Path.GetFullPath(asset.Path) : ProjectStore.ResolveAssetPath(_projectPath, asset)
         }).ToList(),
-        Tracks = [.. _project.Tracks], Clips = [.. _project.Clips]
+        Tracks = [.. _project.Tracks], Clips = [.. _project.Clips], Subtitles = [.. _project.Subtitles]
     }, SelectedTimelineClipId, _selectedTrackId, SelectionIds().ToArray());
 
     internal void RecordUndo()
@@ -74,7 +74,8 @@ public partial class MainWindow
         var snapshot = from[^1]; from.RemoveAt(from.Count - 1);
         _project = snapshot.Project with
         {
-            MediaAssets = [.. snapshot.Project.MediaAssets], Tracks = [.. snapshot.Project.Tracks], Clips = [.. snapshot.Project.Clips]
+            MediaAssets = [.. snapshot.Project.MediaAssets], Tracks = [.. snapshot.Project.Tracks], Clips = [.. snapshot.Project.Clips],
+            Subtitles = [.. snapshot.Project.Subtitles]
         };
         SetClipSelection(snapshot.SelectedIds, snapshot.ClipId); _selectedTrackId = snapshot.TrackId;
         _dirty = true;
@@ -135,6 +136,7 @@ public partial class MainWindow
         if (FindName("TrackLockedBox") is CheckBox locked) { locked.IsChecked = track?.Locked ?? false; locked.IsEnabled = track is not null; }
         if (FindName("ApplyTrackButton") is Button applyTrack) applyTrack.IsEnabled = track is not null;
         RefreshEffectsInspector(clip);
+        RefreshSubtitleInspector();
     }
 
     private void SetNumber(string name, double? value)
@@ -241,6 +243,7 @@ public partial class MainWindow
 
     private void TimelineLane_MouseMove(object sender, MouseEventArgs e)
     {
+        if (CueDragMove(e)) { e.Handled = true; return; }
         if (IsMarqueeSelecting)
         {
             if (e.LeftButton != MouseButtonState.Pressed) EndMarqueeSelection(cancel: true);
@@ -345,6 +348,8 @@ public partial class MainWindow
         var selected = SelectionIds();
         var boundaries = _project.Clips.Where(clip => clip.Id != clipId && !selected.Contains(clip.Id))
             .SelectMany(clip => new[] { (Time: clip.Start, Label: "片段起點"), (Time: clip.End, Label: "片段終點") })
+            .Concat(_project.Subtitles.Where(cue => cue.Id != clipId)
+                .SelectMany(cue => new[] { (Time: cue.Start, Label: "字幕起點"), (Time: cue.End, Label: "字幕終點") }))
             .Prepend((0d, "時間軸起點")).Append((PlayheadSeconds, "播放頭"));
         var primary = _project.Clips.FirstOrDefault(c => c.Id == clipId);
         var offsets = duration > 0 && primary is not null && selected.Contains(primary.Id)
@@ -359,6 +364,7 @@ public partial class MainWindow
 
     private void TimelineLane_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (CueDragEnd(commit: true)) { e.Handled = true; return; }
         if (IsMarqueeSelecting)
         { UpdateMarqueeFromPointer(e, autoScroll: false); EndMarqueeSelection(cancel: false); e.Handled = true; return; }
         var clicked = _pointerOriginal;
@@ -371,7 +377,7 @@ public partial class MainWindow
         e.Handled = true;
     }
     private void TimelineLane_LostCapture(object sender, MouseEventArgs e)
-    { if (IsMarqueeSelecting) EndMarqueeSelection(cancel: true); CancelPointerEdit(); }
+    { CueDragEnd(commit: false); if (IsMarqueeSelecting) EndMarqueeSelection(cancel: true); CancelPointerEdit(); }
     private void CancelPointerEdit()
     {
         var lane = _pointerLane;

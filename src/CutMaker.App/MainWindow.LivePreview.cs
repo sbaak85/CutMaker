@@ -23,6 +23,7 @@ public partial class MainWindow
     private readonly Dictionary<(VideoFrameStore Store, int Index), LinkedListNode<((VideoFrameStore, int) Key, BitmapSource Frame)>> _liveFrames = [];
     private readonly LinkedList<((VideoFrameStore, int) Key, BitmapSource Frame)> _liveFrameOrder = new();
     private LiveClip[] _livePlan = [];
+    private SubtitleCue[] _liveCues = [];
     private bool _livePlanValid;
     private bool _livePlanVisual;
     private int _livePlanMissing;
@@ -68,7 +69,12 @@ public partial class MainWindow
         }
         // Lower track indices are composited in front, as in the export graph.
         _livePlan = plan.OrderBy(item => item.Track).Select(item => item.Clip).ToArray();
-        _livePlanVisual = _livePlan.Length != 0;
+        var subtitleTracks = _project.Tracks.Select((track, index) => (track, index)).Where(item => item.track.ShowsSubtitles)
+            .ToDictionary(item => item.track.Id, item => item.index);
+        // Lower track indices are in front, so they are drawn last, like the export filter order.
+        _liveCues = _project.Subtitles.Where(cue => subtitleTracks.ContainsKey(cue.TrackId))
+            .OrderByDescending(cue => subtitleTracks[cue.TrackId]).ThenBy(cue => cue.Start).ToArray();
+        _livePlanVisual = _livePlan.Length != 0 || _liveCues.Length != 0;
         _livePlanMissing = missing.Count;
         _livePlanProject = _project; _livePlanVersion = version; _livePlanSize = size; _livePlanValid = true;
         if (_liveCacheCancellation is null)
@@ -196,7 +202,9 @@ public partial class MainWindow
             }
             return false;
         }
-        PreviewLiveView.SetFrame(_project.Video.Width / (double)Math.Max(1, _project.Video.Height), layers);
+        var time = PlayheadSeconds;
+        var cues = time >= PreviewDuration ? [] : _liveCues.Where(cue => cue.Start <= time && time < cue.End).ToArray();
+        PreviewLiveView.SetFrame(_project.Video.Width / (double)Math.Max(1, _project.Video.Height), layers, cues);
         PreviewLiveView.Visibility = Visibility.Visible;
         PreviewStillImage.Visibility = Visibility.Collapsed;
         PreviewHint.Visibility = Visibility.Collapsed;

@@ -161,15 +161,20 @@ public partial class MainWindow : Window
 
     private void AddVideo_Click(object sender, RoutedEventArgs e) => AddTrack(TrackKind.Video);
     private void AddAudio_Click(object sender, RoutedEventArgs e) => AddTrack(TrackKind.Audio);
-    private void AddTrack(TrackKind kind)
+    private void AddSubtitleTrack_Click(object sender, RoutedEventArgs e) => AddTrack(TrackKind.Subtitle);
+    internal string AddTrack(TrackKind kind)
     {
         RecordUndo();
-        var prefix = kind == TrackKind.Video ? "影片" : "音訊";
-        _project.Tracks.Add(new(Guid.NewGuid().ToString("N"), $"{prefix} {_project.Tracks.Count(track => track.Kind == kind) + 1}", kind));
+        var prefix = kind switch { TrackKind.Video => "影片", TrackKind.Audio => "音訊", _ => "字幕" };
+        var track = new CutMaker.Core.Track(Guid.NewGuid().ToString("N"), $"{prefix} {_project.Tracks.Count(track => track.Kind == kind) + 1}", kind);
+        // Subtitles always draw in front, so a new subtitle track starts at the top of the list.
+        if (kind == TrackKind.Subtitle) _project.Tracks.Insert(0, track); else _project.Tracks.Add(track);
+        _selectedTrackId = track.Id;
         _dirty = true;
         RefreshProject();
         RefreshPreviewAfterEdit();
-        StatusText.Text = $"已新增{prefix}軌";
+        StatusText.Text = kind == TrackKind.Subtitle ? "已新增字幕軌 · 雙擊字幕軌或按「加入字幕」新增字幕" : $"已新增{prefix}軌";
+        return track.Id;
     }
 
     private void ProjectName_TextChanged(object sender, TextChangedEventArgs e)
@@ -203,6 +208,7 @@ public partial class MainWindow : Window
             if (_panElement is not null) { CancelTimelinePan(); e.Handled = true; return; }
             if (IsMarqueeSelecting) { EndMarqueeSelection(cancel: true); e.Handled = true; return; }
             if (_pointerOriginal is not null) { CancelPointerEdit(); StatusText.Text = "已取消拖曳"; e.Handled = true; return; }
+            if (_cueOriginal is not null) { CueDragEnd(commit: false); StatusText.Text = "已取消拖曳"; e.Handled = true; return; }
             if (timelineFocus) { ClearSelection_Click(this, e); e.Handled = true; return; }
         }
         if (IsMarqueeSelecting || _pointerOriginal is not null) { e.Handled = true; return; }
@@ -228,6 +234,8 @@ public partial class MainWindow : Window
             if (key == Key.Delete && modifiers == ModifierKeys.Shift)
             { DeleteSelectedClips(true); e.Handled = true; return; }
         }
+        if (key == Key.Delete && modifiers == ModifierKeys.None && SelectedSubtitleId is not null && timelineFocus)
+        { DeleteSelectedSubtitle(); e.Handled = true; return; }
         if (key == Key.Delete && modifiers == ModifierKeys.None &&
             (timelineFocus || ReferenceEquals(Keyboard.FocusedElement, RemoveClipButton)))
         { RemoveSelectedClip(); e.Handled = true; return; }

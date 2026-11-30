@@ -12,6 +12,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (CommandLineExport.IsRequested(e.Args))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            RunCommandLineExport(e.Args);
+            return;
+        }
         var audioSmoke = e.Args.Contains("--audio-preview-smoke-test");
         var smoke = audioSmoke || e.Args.Contains("--smoke-test");
         if (smoke) ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -35,6 +41,8 @@ public partial class App : Application
             else RunSmoke(window);
         });
     }
+
+    private async void RunCommandLineExport(string[] args) => Shutdown(await CommandLineExport.RunAsync(args));
 
     private async void RunColdAudioSmoke(MainWindow window)
     {
@@ -92,6 +100,7 @@ public partial class App : Application
             ZoomRangeSmokeChecks.Run(window, folder, name => Render(window, Path.Combine(folder, name)));
             await TrackControlsSmokeChecks.RunAsync(window, folder, name => Render(window, Path.Combine(folder, name)));
             window.RunFadeDragSmoke(folder, name => Render(window, Path.Combine(folder, name)));
+            await window.RunSubtitleSmokeAsync(folder, name => Render(window, Path.Combine(folder, name)));
             await window.RunPerformanceSmokeAsync(folder, name => Render(window, Path.Combine(folder, name)));
             await window.RunInteractionSmokeAsync(folder, name => Render(window, Path.Combine(folder, name)));
             await RecoverySmokeChecks.RunAsync(window, folder);

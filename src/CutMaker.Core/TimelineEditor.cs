@@ -14,7 +14,7 @@ public static class TimelineEditor
         var asset = project.MediaAssets.FirstOrDefault(item => item.Id == original.AssetId);
         if (sourceTrack is null || target is null || asset is null) return Reject("找不到片段來源或軌道。", out reason);
         if (sourceTrack.Locked || target.Locked) return Reject("軌道已鎖定，請先解除鎖定。", out reason);
-        if (target.Kind == TrackKind.Audio ? asset.Kind == MediaKind.Image : asset.Kind == MediaKind.Audio)
+        if (target.Kind == TrackKind.Subtitle || (target.Kind == TrackKind.Audio ? asset.Kind == MediaKind.Image : asset.Kind == MediaKind.Audio))
             return Reject("圖片請放入影片軌；音訊請放入音訊軌。", out reason);
         try { ProjectValidator.ValidateClip(replacement, asset.Duration, asset.Kind == MediaKind.Image); }
         catch (ProjectValidationException error) { return Reject(error.Message, out reason); }

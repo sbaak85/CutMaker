@@ -7,6 +7,7 @@
     <ProjectReference Include="..\..\src\CutMaker.Core\CutMaker.Core.csproj" />
     <Compile Include="..\..\src\CutMaker.App\MediaRenderService.cs" Link="MediaRenderService.cs" />
     <Compile Include="..\..\src\CutMaker.App\MediaRenderService.Audio.cs" Link="MediaRenderService.Audio.cs" />
+    <Compile Include="..\..\src\CutMaker.App\MediaRenderService.Subtitles.cs" Link="MediaRenderService.Subtitles.cs" />
     <Compile Include="..\..\src\CutMaker.App\AudioPreviewCache.cs" Link="AudioPreviewCache.cs" />
     <Compile Include="..\..\src\CutMaker.App\AudioTimelinePreview.cs" Link="AudioTimelinePreview.cs" />
     <Compile Include="..\..\src\CutMaker.App\PreviewRenderCache.cs" Link="PreviewRenderCache.cs" />

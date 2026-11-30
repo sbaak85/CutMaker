@@ -1,7 +1,8 @@
 namespace CutMaker.Core;
 
 public enum MediaKind { Video, Audio, Image }
-public enum TrackKind { Video, Audio }
+public enum TrackKind { Video, Audio, Subtitle }
+public enum SubtitlePosition { Bottom, Middle, Top }
 public enum FadeCurve { Linear, EaseIn, EaseOut, SmoothStep, EqualPower, Custom }
 public enum VideoFadeMode { Opacity, Black }
 
@@ -27,6 +28,17 @@ public sealed record Track(
 {
     public bool PlaysAudio => !Muted && !AudioDisabled;
     public bool ShowsVideo => Kind == TrackKind.Video && !Muted && !VideoDisabled;
+    public bool ShowsSubtitles => Kind == TrackKind.Subtitle && !Muted && !VideoDisabled;
+}
+
+/// <summary>
+/// Text burned over the picture for its time span. Size is a fraction of the frame height.
+/// Subtitles live on subtitle tracks only and never reference media files.
+/// </summary>
+public sealed record SubtitleCue(string Id, string TrackId, double Start, double Duration, string Text,
+    double Size = 0.06, SubtitlePosition Position = SubtitlePosition.Bottom)
+{
+    public double End => Start + Duration;
 }
 
 /// <summary>All times are seconds. Trimming changes references to source media, never source files.</summary>
@@ -53,6 +65,8 @@ public sealed record CutProject
     public List<MediaAsset> MediaAssets { get; init; } = [];
     public List<Track> Tracks { get; init; } = [];
     public List<Clip> Clips { get; init; } = [];
+    /// <summary>Older projects have no subtitles; replace the list on edit instead of mutating it.</summary>
+    public List<SubtitleCue> Subtitles { get; init; } = [];
     public PlaybackRange? PlaybackRange { get; init; }
 
     public static CutProject CreateEmpty(string title = "Untitled") => new()

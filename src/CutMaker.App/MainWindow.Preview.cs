@@ -107,12 +107,16 @@ public partial class MainWindow
         {
             Path = _projectPath is null ? Path.GetFullPath(asset.Path) : ProjectStore.ResolveAssetPath(_projectPath, asset)
         }).ToList(),
-        Tracks = [.. _project.Tracks], Clips = [.. _project.Clips]
+        Tracks = [.. _project.Tracks], Clips = [.. _project.Clips], Subtitles = [.. _project.Subtitles]
     };
 
-    private string PreviewContentKey(CutProject snapshot) => PreviewRenderCache.CreateKey(snapshot) +
-        (PreviewRenderCache.IsAudioOnly(snapshot) ? "" : LiveMode ? "|live"
-            : $"|{EditorPreferences.Current.PreviewWidth}|{EditorPreferences.Current.UseVideoProxies}");
+    private string PreviewContentKey(CutProject snapshot)
+    {
+        // Live preview draws subtitles itself, so text edits keep the prepared sound playing.
+        if (PreviewRenderCache.IsAudioOnly(snapshot)) return PreviewRenderCache.CreateKey(snapshot);
+        if (LiveMode) return PreviewRenderCache.CreateKey(snapshot with { Subtitles = [] }) + "|live";
+        return PreviewRenderCache.CreateKey(snapshot) + $"|{EditorPreferences.Current.PreviewWidth}|{EditorPreferences.Current.UseVideoProxies}";
+    }
 
     // Names, locks, selection and lossless razor cuts do not change the rendered sound.
     // Keep both the playing clock and an in-flight preload when the content is identical.

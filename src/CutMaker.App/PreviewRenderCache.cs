@@ -103,8 +103,11 @@ internal sealed class PreviewRenderCache : IDisposable
     {
         var visualTracks = project.Tracks.Where(track => track.ShowsVideo).Select(track => track.Id).ToHashSet();
         var assets = project.MediaAssets.ToDictionary(asset => asset.Id);
+        var duration = project.Clips.Count == 0 ? 0 : project.Clips.Max(clip => clip.End);
+        var subtitleTracks = project.Tracks.Where(track => track.ShowsSubtitles).Select(track => track.Id).ToHashSet();
         return !project.Clips.Any(clip => visualTracks.Contains(clip.TrackId) &&
-            assets.TryGetValue(clip.AssetId, out var asset) && asset.Kind != MediaKind.Audio);
+            assets.TryGetValue(clip.AssetId, out var asset) && asset.Kind != MediaKind.Audio) &&
+            !project.Subtitles.Any(cue => subtitleTracks.Contains(cue.TrackId) && cue.Start < duration);
     }
 
     /// <summary>
@@ -159,6 +162,19 @@ internal sealed class PreviewRenderCache : IDisposable
                 writer.Write(clip.Start); writer.Write(clip.SourceIn); writer.Write(clip.Duration);
                 WriteFade(writer, clip.FadeIn); WriteFade(writer, clip.FadeOut);
                 writer.Write((int)clip.VideoFadeMode);
+            }
+        }
+
+        foreach (var track in project.Tracks.Where(track => track.ShowsSubtitles))
+        {
+            var cues = project.Subtitles.Where(cue => cue.TrackId == track.Id && cue.Start < duration).OrderBy(cue => cue.Start).ToArray();
+            if (cues.Length == 0) continue;
+            writer.Write("subtitle-track");
+            writer.Write(cues.Length);
+            foreach (var cue in cues)
+            {
+                writer.Write(cue.Start); writer.Write(Math.Min(cue.End, duration)); writer.Write(cue.Text);
+                writer.Write(cue.Size); writer.Write((int)cue.Position);
             }
         }
 

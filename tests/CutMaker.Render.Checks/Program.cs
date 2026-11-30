@@ -221,6 +221,46 @@ var pictureOffPixel = await Pixel(1, trackPictureOffPath);
 var pictureOffAudio = await DecodeAudio(trackPictureOffPath);
 Check(pictureOffPixel[2] > 220 && pictureOffPixel[1] < 20 && Amplitude(pictureOffAudio, 1, .1, 440) > .055,
     "disabling a video track's picture reveals the lower track while its sound still plays");
+// Subtitle tracks burn white outlined text into the picture for exactly their time span.
+async Task<int> BrightPixels(string path, double time, bool topBand)
+{
+    var raw = Path.Combine(folder, "band.rgb");
+    await Run("-ss", time.ToString(CultureInfo.InvariantCulture), "-i", path, "-frames:v", "1", "-vf",
+        topBand ? "crop=iw:ih/3:0:0" : "crop=iw:ih/3:0:ih*2/3", "-pix_fmt", "rgb24", "-f", "rawvideo", raw);
+    var bytes = File.ReadAllBytes(raw);
+    var count = 0;
+    for (var index = 0; index + 2 < bytes.Length; index += 3)
+        if (bytes[index] > 200 && bytes[index + 1] > 200 && bytes[index + 2] > 200) count++;
+    return count;
+}
+var subtitleFolder = Path.Combine(folder, "字幕 [it's], test");
+Directory.CreateDirectory(subtitleFolder);
+var subtitled = project with
+{
+    Tracks = [new("subs", "字幕", TrackKind.Subtitle), .. project.Tracks],
+    Subtitles = [new("cue1", "subs", .5, 1, "測試 TEST\n第二行", .2), new("cue2", "subs", 2.1, .4, "上方 TOP", .2, SubtitlePosition.Top)]
+};
+var subtitlePath = Path.Combine(subtitleFolder, "subtitles.mp4");
+await MediaRenderService.RenderAsync(subtitled, projectPath, subtitlePath);
+Check(await BrightPixels(subtitlePath, 1, false) > 30 && await BrightPixels(subtitlePath, 1, true) == 0,
+    "subtitle text is burned into the bottom of the frame during its cue (CJK font, escaped path)");
+Check(await BrightPixels(subtitlePath, 1.8, false) == 0, "subtitle disappears after its cue ends");
+Check(await BrightPixels(subtitlePath, 2.3, true) > 20, "a top-positioned subtitle is drawn near the top");
+Check(!Directory.EnumerateFiles(subtitleFolder, ".cutmaker-*").Any(), "temporary subtitle text files are removed after rendering");
+var hiddenSubtitles = Path.Combine(subtitleFolder, "hidden.mp4");
+await MediaRenderService.RenderAsync(subtitled with { Tracks = subtitled.Tracks.Select(track => track.Id == "subs" ? track with { VideoDisabled = true } : track).ToList() },
+    projectPath, hiddenSubtitles);
+Check(await BrightPixels(hiddenSubtitles, 1, false) == 0, "a disabled subtitle track draws nothing");
+var subtitleStill = Path.Combine(subtitleFolder, "still.png");
+await MediaRenderService.RenderAsync(subtitled, projectPath, subtitleStill, new(Preview: true, OutputStart: 1, OutputEnd: 1.1, FrameOnly: true));
+Check(await BrightPixels(subtitleStill, 0, false) > 10, "paused preview frames include subtitles");
+var absolute = subtitled with { MediaAssets = subtitled.MediaAssets.Select(asset => asset with { Path = ProjectStore.ResolveAssetPath(projectPath, asset) }).ToList() };
+var editedText = absolute with { Subtitles = [absolute.Subtitles[0] with { Text = "改過" }, absolute.Subtitles[1]] };
+Check(PreviewRenderCache.CreateKey(absolute) != PreviewRenderCache.CreateKey(editedText) && !PreviewRenderCache.IsAudioOnly(absolute with { Clips = absolute.Clips.Where(clip => clip.TrackId == "tone").ToList() }),
+    "subtitle text is part of the preview identity, and subtitles alone make a project visual");
+Check(VideoRegionPreview.RegionKey(absolute, 2, 2.6, "x") == VideoRegionPreview.RegionKey(editedText, 2, 2.6, "x") &&
+    VideoRegionPreview.RegionKey(absolute, 0, 1, "x") != VideoRegionPreview.RegionKey(editedText, 0, 1, "x"),
+    "editing a subtitle re-renders only the preview regions it touches");
 var customClip = new Clip("custom", "tone", "audio", 0, 0, 2, FadeIn: new(1, FadeCurve.Custom, .1, .4), FadeOut: new(.5, FadeCurve.Custom, .8, .9));
 var (customLeft, customRight) = ClipEditor.Split(customClip, .3, "custom-right");
 var customProject = new CutProject { MediaAssets = [new("tone", tonePath, MediaKind.Audio, 2)], Tracks = [new("audio", "Audio", TrackKind.Audio)], Clips = [customLeft, customRight] };

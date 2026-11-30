@@ -11,7 +11,7 @@ internal enum PointerEdit { Move, TrimStart, TrimEnd, FadeIn, FadeOut }
 public sealed record TimelineClipView(string Id, string Name, MediaKind Kind, double Start, double Duration, double FadeIn = 0, double FadeOut = 0,
     ImageSource? Thumbnail = null, ImageSource? Waveform = null, double SourceIn = 0, double SourceDuration = 0,
     FadeSettings? FadeInSettings = null, FadeSettings? FadeOutSettings = null,
-    double WaveformStart = 0, double WaveformDuration = 0, double TimeRatio = 1);
+    double WaveformStart = 0, double WaveformDuration = 0, double TimeRatio = 1, bool IsText = false);
 public sealed record TimelineMoveGhost(string Id, double Start, double Duration);
 
 /// <summary>A viewport-sized, retained-data lane. Drawing never changes clip timing or source media.</summary>
@@ -29,6 +29,9 @@ public sealed class TimelineLane : FrameworkElement
     public static readonly DependencyProperty SelectedClipIdProperty = DependencyProperty.Register(
         nameof(SelectedClipId), typeof(string), typeof(TimelineLane),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty SelectedCueIdProperty = DependencyProperty.Register(
+        nameof(SelectedCueId), typeof(string), typeof(TimelineLane),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty IsLockedProperty = DependencyProperty.Register(
         nameof(IsLocked), typeof(bool), typeof(TimelineLane),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -43,6 +46,7 @@ public sealed class TimelineLane : FrameworkElement
         new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender), TimelineDrawing.IsNonnegativeFinite);
 
     private static readonly Brush BackgroundBrush = TimelineDrawing.Brush("#131A24");
+    private static readonly Brush TextClipFill = TimelineDrawing.Brush("#203A44");
     private static readonly Brush LockedBrush = TimelineDrawing.Brush("#1A1D24");
     private static readonly Brush VideoBrush = TimelineDrawing.Brush("#253D62");
     private static readonly Brush AudioBrush = TimelineDrawing.Brush("#174C50");
@@ -109,6 +113,11 @@ public sealed class TimelineLane : FrameworkElement
         get => (string?)GetValue(SelectedClipIdProperty);
         set => SetValue(SelectedClipIdProperty, value);
     }
+    public string? SelectedCueId
+    {
+        get => (string?)GetValue(SelectedCueIdProperty);
+        set => SetValue(SelectedCueIdProperty, value);
+    }
     public bool IsLocked
     {
         get => (bool)GetValue(IsLockedProperty);
@@ -172,7 +181,7 @@ public sealed class TimelineLane : FrameworkElement
         var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
         drawing.PushClip(new RectangleGeometry(bounds));
         var clips = Clips;
-        var key = ((object?)clips, ActualWidth, ActualHeight, PixelsPerSecond, OffsetSeconds, SelectedClipId,
+        var key = ((object?)clips, ActualWidth, ActualHeight, PixelsPerSecond, OffsetSeconds, SelectedClipId + "|" + SelectedCueId,
             (object?)SelectedClipIds, IsLocked, IsCompact, _fadePreview, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         if (_clipDrawing is null || _drawingKey != key)
         {
@@ -258,11 +267,12 @@ public sealed class TimelineLane : FrameworkElement
     private void DrawClip(DrawingContext drawing, TimelineClipView clip)
     {
         if (!TryGetVisibleRect(clip.Start, clip.Duration, out var rect)) return;
-        var selected = clip.Id == SelectedClipId || SelectedClipIds?.Contains(clip.Id) == true;
+        var primary = clip.Id == SelectedClipId || (clip.IsText && clip.Id == SelectedCueId);
+        var selected = primary || SelectedClipIds?.Contains(clip.Id) == true;
         var fullRect = new Rect((clip.Start - OffsetSeconds) * PixelsPerSecond, rect.Top,
             clip.Duration * PixelsPerSecond, rect.Height);
-        drawing.DrawRectangle(clip.Id == SelectedClipId ? PrimaryClipFill : selected ? SelectedClipFill : ClipFill,
-            clip.Id == SelectedClipId ? PrimaryClipBorder : selected ? SelectedClipBorder : ClipBorder, fullRect);
+        drawing.DrawRectangle(primary ? PrimaryClipFill : selected ? SelectedClipFill : clip.IsText ? TextClipFill : ClipFill,
+            primary ? PrimaryClipBorder : selected ? SelectedClipBorder : ClipBorder, fullRect);
         // Thin edge grips make the two trim targets discoverable. Fade ranges remain visible when selected.
         var actualLeft = (clip.Start - OffsetSeconds) * PixelsPerSecond;
         var actualRight = (clip.Start + clip.Duration - OffsetSeconds) * PixelsPerSecond;
@@ -285,7 +295,7 @@ public sealed class TimelineLane : FrameworkElement
             if (IsCompact) drawing.Pop();
             drawing.Pop();
         }
-        if (clip.Id == SelectedClipId && rect.Width >= 18)
+        if (primary && rect.Width >= 18)
         {
             var gripInset = IsCompact ? 6 : 9;
             if (actualLeft >= 0) drawing.DrawLine(SelectionPen, new Point(actualLeft + 4, rect.Top + gripInset), new Point(actualLeft + 4, rect.Bottom - gripInset));
@@ -305,7 +315,8 @@ public sealed class TimelineLane : FrameworkElement
             TimelineDrawing.DrawText(this, drawing,
                 $"{TimelineDrawing.FormatTime(clip.Start)} · {TimelineDrawing.FormatTime(clip.Duration, true)}",
                 10, TimelineDrawing.Secondary, new Point(textX, rect.Top + 25), textWidth);
-        if (clip.Id == SelectedClipId && rect.Width >= 18)
+        // Subtitles have no Fade, so they show no Fade handles.
+        if (clip.Id == SelectedClipId && !clip.IsText && rect.Width >= 18)
         {
             var edge = EdgeWidth(clip.Duration);
             var fadeInHandle = Math.Clamp(actualLeft + clip.FadeIn * PixelsPerSecond, actualLeft + edge, actualRight - edge);

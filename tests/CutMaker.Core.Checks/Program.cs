@@ -28,7 +28,8 @@ var checks = new (string Name, Action Run)[]
     ("Moving clips preserves source timing and enforces source/target locks", EditingMoves),
     ("Trim and inspector edits reject overlap and invalid source/fade/gain ranges", EditingBounds),
     ("Recovery snapshots preserve sources, isolate sessions and survive cancellation", RecoveryChecks.Run),
-    ("Group moves preserve type-relative tracks and reject invalid plans atomically", GroupMoveChecks.Run)
+    ("Group moves preserve type-relative tracks and reject invalid plans atomically", GroupMoveChecks.Run),
+    ("Subtitles parse SRT/LRC, validate tracks and overlap, edit immutably and persist", SubtitleChecks.Run)
 };
 var failures = 0;
 foreach (var (name, run) in checks)

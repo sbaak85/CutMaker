@@ -20,6 +20,7 @@ public partial class MainWindow
     internal void SetClipSelection(IEnumerable<string> ids, string? primary = null)
     {
         var selected = TimelineBatchEditor.ExpandLinks(_project, ids);
+        if (selected.Count > 0) SelectedSubtitleId = null;
         if (SelectedTimelineClipIds is null || !selected.SetEquals(SelectedTimelineClipIds)) SelectedTimelineClipIds = selected.ToArray();
         SelectedTimelineClipId = primary is not null && selected.Contains(primary) ? primary : selected.FirstOrDefault();
     }
@@ -167,6 +168,7 @@ public partial class MainWindow
         CommitBatch(() => _project with
         {
             Tracks = _project.Tracks.Where(t => t.Id != track.Id).ToList(),
+            Subtitles = _project.Subtitles.Where(cue => cue.TrackId != track.Id).ToList(),
             Clips = _project.Clips.Where(c => c.TrackId != track.Id).Select(c => c.LinkGroupId is not null && links.Contains(c.LinkGroupId) ? c with { LinkGroupId = null } : c).ToList()
         }, "已移除軌道及其片段 · Ctrl+Z 可復原", true);
     }

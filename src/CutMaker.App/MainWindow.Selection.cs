@@ -146,8 +146,9 @@ public partial class MainWindow
 
     private void TimelineLane_RightClick(object sender, MouseButtonEventArgs e)
     {
-        if (IsMarqueeSelecting || _pointerOriginal is not null) return;
+        if (IsMarqueeSelecting || _pointerOriginal is not null || _cueOriginal is not null) return;
         var lane = (TimelineLane)sender;
+        if (IsSubtitleLane(lane)) { ShowSubtitleMenu(lane, e); return; }
         var time = TimelineOffsetSeconds + e.GetPosition(lane).X / TimelinePixelsPerSecond;
         var clip = _project.Clips.FirstOrDefault(c => c.TrackId == (string)lane.Tag && c.Start <= time && time < c.End);
         if (clip is not null) SelectClipClick(clip.Id, toggle: false);

@@ -99,7 +99,7 @@ internal static class VideoRegionPreview
 
     internal static string RegionKey(CutProject project, double start, double end, string settings)
     {
-        var visualTracks = project.Tracks.Where(track => track.ShowsVideo).ToArray();
+        var visualTracks = project.Tracks.Where(track => track.ShowsVideo || track.ShowsSubtitles).ToArray();
         var ids = visualTracks.Select(track => track.Id).ToHashSet();
         var assets = project.MediaAssets.ToDictionary(asset => asset.Id);
         var clips = new List<Clip>();
@@ -113,7 +113,10 @@ internal static class VideoRegionPreview
             clips.Add(clip with { Start = clip.Start - start, Gain = 1, SourceAudioMuted = true,
                 AudioFadeIn = null, AudioFadeOut = null, SeparateAudioFades = false });
         }
-        var subset = project with { Clips = clips, Tracks = visualTracks.Select(track => track with { Volume = 1 }).ToList() };
+        // Subtitles crossing the region are clipped to it, so an edit elsewhere keeps this region's key.
+        var subtitles = project.Subtitles.Where(cue => ids.Contains(cue.TrackId) && cue.Start < end && cue.End > start)
+            .Select(cue => cue with { Start = Math.Max(0, cue.Start - start), Duration = Math.Min(cue.End, end) - Math.Max(cue.Start, start) }).ToList();
+        var subset = project with { Clips = clips, Subtitles = subtitles, Tracks = visualTracks.Select(track => track with { Volume = 1 }).ToList() };
         return ManagedMediaCache.Hash($"{settings}|{end - start:R}|{PreviewRenderCache.CreateKey(subset)}");
     }
 }
